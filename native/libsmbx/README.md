@@ -2,7 +2,7 @@
 
 `libsmbx.so` is a small ARM64 interposer used by the **Log SMB streaming diagnostics** Morphe patch.
 
-The patch changes the direct SMB dependency in both `libffmpeg.mx.so` (the actual `smb://` movie playback path) and `libmxvp.so` (SMB browser/sidecar access) from `libsmb2.so` -> `libsmbx.so`. The shim itself has a `DT_NEEDED` dependency on the original `libsmb2.so`, so all SMB symbols that the shim does not override continue to resolve from MX Player's bundled library. Only `smb2_read_async()` is interposed.
+The patch changes the direct SMB dependency in `libhello.so` (the top-level native loader), `libffmpeg.mx.so` (the actual `smb://` movie playback path), and `libmxvp.so` (SMB browser/sidecar access) from `libsmb2.so` -> `libsmbx.so`. Patching `libhello.so` is required to keep the real `libsmb2.so` from being loaded earlier as a root-level sibling and winning symbol resolution before the interposer. The shim itself has a `DT_NEEDED` dependency on the original `libsmb2.so`, so all SMB symbols that the shim does not override continue to resolve from MX Player's bundled library. Only `smb2_read_async()` is interposed.
 
 ## What it logs
 

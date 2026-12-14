@@ -13,7 +13,7 @@ Currently includes patches for **MX Player Pro 1.93.4** that strip HDR10+ dynami
   Removes HDR10+ ST 2094-40 metadata before it reaches the hardware decoder.
 
 - **Log SMB streaming diagnostics** (instruments both FFmpeg playback SMB reads and MX Player SMB browser/sidecar reads)
-  Adds a native `smb2_read_async()` interposer that measures MX Player's SMB read size, offset, latency, effective throughput, submission gaps, in-flight request depth, and negotiated maximum read size. This diagnostic patch is disabled by default.
+  Adds a native `smb2_read_async()` interposer that measures MX Player's SMB read size, offset, latency, effective throughput, submission gaps, in-flight request depth, and negotiated maximum read size. It routes all three ARM64 consumers/loaders (`libhello.so`, `libffmpeg.mx.so`, and `libmxvp.so`) through the shim so Android cannot bind FFmpeg directly to the real `libsmb2.so`. This diagnostic patch is disabled by default.
 
 ## Compatibility
 
