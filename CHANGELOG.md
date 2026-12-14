@@ -1,3 +1,9 @@
+## [1.0.1-dev.7](https://github.com/VitaTaf/mxplayer/compare/v1.0.1-dev.6...v1.0.1-dev.7) (2026-12-14)
+
+### 🐛 Bug Fixes
+
+* Update buffer ([d19aaa4](https://github.com/VitaTaf/mxplayer/commit/d19aaa42f41cbb92bfad809a137049e5564a96b5))
+
 ## [1.0.1-dev.6](https://github.com/VitaTaf/mxplayer/compare/v1.0.1-dev.5...v1.0.1-dev.6) (2026-12-14)
 
 ### 🐛 Bug Fixes
