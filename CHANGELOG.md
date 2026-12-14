@@ -1,3 +1,9 @@
+## [1.0.1-dev.6](https://github.com/VitaTaf/mxplayer/compare/v1.0.1-dev.5...v1.0.1-dev.6) (2026-12-14)
+
+### 🐛 Bug Fixes
+
+* Increase smb buffer size ([b096e81](https://github.com/VitaTaf/mxplayer/commit/b096e816238808fdb0da262bec30451fa584b1c2))
+
 ## [1.0.1-dev.5](https://github.com/VitaTaf/mxplayer/compare/v1.0.1-dev.4...v1.0.1-dev.5) (2026-12-14)
 
 ### 🐛 Bug Fixes
