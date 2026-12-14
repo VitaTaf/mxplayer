@@ -1,0 +1,6 @@
+{
+    global:
+        smb2_read_async;
+    local:
+        *;
+};

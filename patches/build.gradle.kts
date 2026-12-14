@@ -15,7 +15,7 @@ group = "io.github.vitataf.mxplayer"
 patches {
     about {
         name = "MX Player Patches"
-        description = "Patches for MX Player Pro, including HDR10+ metadata stripping"
+        description = "Patches for MX Player Pro, including HDR10+ metadata stripping and SMB diagnostics"
         source = "https://github.com/VitaTaf/mxplayer"
         author = "VitaTaf"
         contact = "na"

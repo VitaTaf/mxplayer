@@ -2,7 +2,7 @@
 
 A Morphe patch source for MX Player Pro.
 
-Currently includes a patch for **MX Player Pro 1.93.4** that strips HDR10+ dynamic metadata from the HW+ decoding path while preserving HDR10, PQ, BT.2020, and other video metadata.
+Currently includes patches for **MX Player Pro 1.93.4** that strip HDR10+ dynamic metadata from the HW+ decoding path and provide optional SMB streaming diagnostics.
 
 ## Patches
 
@@ -11,6 +11,9 @@ Currently includes a patch for **MX Player Pro 1.93.4** that strips HDR10+ dynam
 
 - **Strip HDR10+ dynamic metadata**  
   Removes HDR10+ ST 2094-40 metadata before it reaches the hardware decoder.
+
+- **Log SMB streaming diagnostics**
+  Adds a native `smb2_read_async()` interposer that measures MX Player's SMB read size, offset, latency, effective throughput, submission gaps, in-flight request depth, and negotiated maximum read size. This diagnostic patch is disabled by default.
 
 ## Compatibility
 
