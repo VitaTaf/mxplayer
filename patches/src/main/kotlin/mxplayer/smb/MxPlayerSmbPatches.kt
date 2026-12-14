@@ -22,7 +22,7 @@ private const val PROXY_RESOURCE = "/native/libsmbx.so"
 
 private const val STOCK_VP_SHA256 = "5bd6a24235ca0220a2a9b770daa8d76d42c24fb339cca554e3acf7eb82221c34"
 private const val SMB_1M_VP_SHA256 = "13db454b227703f8d989714f100d6350b5dca76a54b49738a50a79ba974dbdbc"
-private const val IJKIO_LOG_VP_SHA256 = "ca25eaf5e6ecd73bcc7f061097e56fbd5694efd08b8ce8f8114e4747c9651f2e"
+private const val IJKIO_LOG_VP_SHA256 = "e9a9f5d27789a064ffec0730ec37f42834a115a801731ede831f4823990d82cd"
 private const val STOCK_SMB2_SHA256 = "3e39124be1d778cd0f72efbe562413887d52515f8fed8d35fab055836f6c70ab"
 private const val REAL_SMB2_SHA256 = "6e4c89edb7e5ea7d65ea01cd2ddac34a14dff84da2af8a206514d4b8c0745d7d"
 private const val PROXY_SHA256 = "ceadaba43e08e24426eda4b82e24ea54e40395c02881152ec4ff574a65f1aeb1"
@@ -184,7 +184,7 @@ val increaseSmbReadBuffer = rawResourcePatch(
 @Suppress("unused")
 val logSmbStreamingDiagnostics = rawResourcePatch(
     name = "Log SMB streaming diagnostics",
-    description = "Logs the size passed into MX Player's IJKIO read boundary and replaces ARM64 libsmb2.so with the transparent SMB diagnostic proxy, allowing the outer I/O request size to be correlated with the actual SMB request on the same thread.",
+    description = "Marks each MX Player IJKIO read and replaces ARM64 libsmb2.so with the transparent SMB diagnostic proxy, allowing outer read calls to be correlated with exact downstream SMB requests on the same thread.",
     default = false,
 ) {
     compatibleWith(MX_PLAYER_PRO_1934)
@@ -213,24 +213,16 @@ val logSmbStreamingDiagnostics = rawResourcePatch(
                 ),
                 // Avoid FFmpeg's variadic av_log()/va_list path entirely. The
                 // trampoline calls Android's non-variadic __android_log_write()
-                // and emits one of two fixed messages:
-                //   MXIO 32K
-                //   MXIO other
-                // The downstream MXSMB line contains the exact SMB request size.
-                // Both lines retain logcat PID/TID, making thread correlation
-                // sufficient to locate the layer that introduces 32 KiB reads.
+                // and emits one fixed MXIO marker for every outer IJKIO read.
+                // The marker string is stored inside this same verified NOP cave;
+                // no .rodata or relocation-backed data is modified. Comparing the
+                // number/order of MXIO markers with exact MXSMB req=... lines on
+                // the same PID/TID reveals whether a larger outer read is being
+                // fragmented into multiple downstream SMB operations.
                 BytePatch(
                     0x172e88,
                     hex("1f2003d51f2003d51f2003d51f2003d51f2003d51f2003d51f2003d51f2003d51f2003d51f2003d51f2003d51f2003d51f2003d51f2003d5"),
-                    hex("f50300aa8000805262f6ffd0429436919f224071432400914200839ae10302aaf6420094e00315aae10313aae203142af44f42a908ddfd17"),
-                ),
-                // Fixed strings used as both Android log tag and message. Keeping
-                // this path non-variadic prevents the diagnostic logger from
-                // corrupting FFmpeg's va_list state.
-                BytePatch(
-                    0x40da5,
-                    ByteArray(25),
-                    hex("4d58494f2033324b004d58494f206f74686572000000000000"),
+                    hex("f50300aa8000805201010010e20301aafa420094e00315aae10313aae203142af44f42a90cddfd174d58494f000000001f2003d51f2003d5"),
                 ),
             ),
         )
