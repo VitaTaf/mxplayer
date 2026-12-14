@@ -22,6 +22,7 @@ private const val PROXY_RESOURCE = "/native/libsmbx.so"
 
 private const val STOCK_VP_SHA256 = "5bd6a24235ca0220a2a9b770daa8d76d42c24fb339cca554e3acf7eb82221c34"
 private const val SMB_1M_VP_SHA256 = "13db454b227703f8d989714f100d6350b5dca76a54b49738a50a79ba974dbdbc"
+private const val IJKIO_LOG_VP_SHA256 = "f5b99fbbb47d41b31a02d803d61b3a8d0f253c8ffb7bbf7305ffdd31e614b4e4"
 private const val STOCK_SMB2_SHA256 = "3e39124be1d778cd0f72efbe562413887d52515f8fed8d35fab055836f6c70ab"
 private const val REAL_SMB2_SHA256 = "6e4c89edb7e5ea7d65ea01cd2ddac34a14dff84da2af8a206514d4b8c0745d7d"
 private const val PROXY_SHA256 = "ceadaba43e08e24426eda4b82e24ea54e40395c02881152ec4ff574a65f1aeb1"
@@ -137,6 +138,9 @@ val increaseSmbReadBuffer = rawResourcePatch(
 
     execute {
         val vp = get(VP_PATH, true)
+        check(sha256(vp) != IJKIO_LOG_VP_SHA256) {
+            "Increase SMB read buffer to 1 MiB cannot be enabled together with Log SMB streaming diagnostics. Disable the 1 MiB experiment for the diagnostic capture."
+        }
         patchFileExact(
             file = vp,
             stockHash = STOCK_VP_SHA256,
@@ -180,7 +184,7 @@ val increaseSmbReadBuffer = rawResourcePatch(
 @Suppress("unused")
 val logSmbStreamingDiagnostics = rawResourcePatch(
     name = "Log SMB streaming diagnostics",
-    description = "Replaces MX Player's ARM64 libsmb2.so with a transparent diagnostic proxy and keeps the verified original as libsmb3.so, forcing every SMB consumer through the logger while preserving the original SMB implementation.",
+    description = "Logs the size passed into MX Player's IJKIO read boundary and replaces ARM64 libsmb2.so with the transparent SMB diagnostic proxy, allowing the outer I/O request size to be correlated with the actual SMB request on the same thread.",
     default = false,
 ) {
     compatibleWith(MX_PLAYER_PRO_1934)
@@ -188,6 +192,46 @@ val logSmbStreamingDiagnostics = rawResourcePatch(
     dependsOn(bypassMxPlayerResigningProtection)
 
     execute {
+        val vp = get(VP_PATH, true)
+        check(sha256(vp) != SMB_1M_VP_SHA256) {
+            "Log SMB streaming diagnostics cannot be enabled together with Increase SMB read buffer to 1 MiB. Disable the 1 MiB experiment for this diagnostic capture."
+        }
+        patchFileExact(
+            file = vp,
+            stockHash = STOCK_VP_SHA256,
+            patchedHash = IJKIO_LOG_VP_SHA256,
+            label = "libmxvp.so IJKIO read diagnostics",
+            patches = listOf(
+                // IJKIO URLProtocol read callback at VA/file offset 0xea298 has
+                // signature (URLContext *h, unsigned char *buf, int size).
+                // After its normal 0x30-byte prologue, replace:
+                //   str x21, [sp, #0x10]
+                // with a call into verified executable NOP padding.
+                BytePatch(
+                    0xea29c,
+                    hex("f50b00f9"),
+                    hex("fb220294"),
+                ),
+                // The trampoline preserves x0/x1/x2, emits:
+                //   MXIO ijkio_read size=<w2>
+                // through FFmpeg's existing av_log() import, restores the
+                // original arguments and returns to 0xea2a0. Logcat already
+                // includes PID/TID, so MXIO and MXSMB entries can be correlated
+                // without adding a second sequencing mechanism.
+                BytePatch(
+                    0x172e88,
+                    hex("1f2003d51f2003d51f2003d51f2003d51f2003d51f2003d51f2003d51f2003d51f2003d51f2003d51f2003d51f2003d51f2003d51f2003d5"),
+                    hex("f50b00f9f5031eaae00702a9e20f00f9e303022ae0031faa0104805262f6ffd042943691c13a0094e00742a9e20f40f9fe0315aac0035fd6"),
+                ),
+                // 25 bytes of verified zero padding in .rodata.
+                BytePatch(
+                    0x40da5,
+                    ByteArray(25),
+                    hex("4d58494f20696a6b696f5f726561642073697a653d25750a00"),
+                ),
+            ),
+        )
+
         val smb2 = get(SMB2_PATH, true)
         requireHash(smb2, STOCK_SMB2_SHA256, "libsmb2.so")
 

@@ -16,7 +16,7 @@ Currently includes patches for **MX Player Pro 1.93.4** that strip HDR10+ dynami
   Raises the outer IJKIO/FFmpeg AVIO buffer from 32 KiB to 1 MiB before MX Player's shared-cache/read-through layer, so that layer can request larger sequential SMB reads. It preserves libsmb2's negotiated maximum-read limit and does not inflate the separate 4 KiB background-cache worker. Disabled by default.
 
 - **Log SMB streaming diagnostics**
-  Replaces the ARM64 `libsmb2.so` with a transparent diagnostic proxy and stores MX Player's verified original implementation as `libsmb3.so`. Because every existing native consumer still requests `libsmb2.so`, all SMB reads are forced through the logger without relying on ELF symbol-interposition order. It measures read size, offset, latency, effective throughput, submission gaps, in-flight request depth, and negotiated maximum read size. This diagnostic patch is disabled by default.
+  Adds an `MXIO ijkio_read size=...` log at MX Player's outer IJKIO read boundary and replaces ARM64 `libsmb2.so` with the transparent `MXSMB` diagnostic proxy. The two logs share logcat PID/TID information, so the size entering IJKIO can be correlated with the actual SMB request. This patch is disabled by default and is intentionally mutually exclusive with the experimental 1 MiB buffer patch while tracing.
 
 ## Compatibility
 
