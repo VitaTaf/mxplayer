@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.0.1-dev.2",
+  "version": "1.0.1-dev.3",
   "patches": [
     {
       "name": "Bypass MX Player re-signing protection",
@@ -38,7 +38,7 @@
     },
     {
       "name": "Log SMB streaming diagnostics",
-      "description": "Interposes MX Player's ARM64 smb2_read_async calls to log read sizes, offsets, completion latency, effective throughput, submission gaps, in-flight depth, and negotiated maximum read size without changing SMB read behavior.",
+      "description": "Interposes MX Player's ARM64 SMB reads from both libffmpeg.mx.so (playback) and libmxvp.so (browser/sidecar access) to log read sizes, offsets, completion latency, effective throughput, submission gaps, in-flight depth, and negotiated maximum read size without changing SMB read behavior.",
       "default": false,
       "category": "MX Player Pro",
       "compatiblePackages": [
