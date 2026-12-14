@@ -1,3 +1,10 @@
+## [1.0.1-dev.4](https://github.com/VitaTaf/mxplayer/compare/v1.0.1-dev.3...v1.0.1-dev.4) (2026-12-14)
+
+### 🐛 Bug Fixes
+
+* Fix build ([7430520](https://github.com/VitaTaf/mxplayer/commit/743052022498710ee12297dc0db13a0036fecb15))
+* Fix smb logging ([9948781](https://github.com/VitaTaf/mxplayer/commit/994878153d196aa4a1646734922395eafc6ac569))
+
 ## [1.0.1-dev.3](https://github.com/VitaTaf/mxplayer/compare/v1.0.1-dev.2...v1.0.1-dev.3) (2026-12-14)
 
 ### 🐛 Bug Fixes
