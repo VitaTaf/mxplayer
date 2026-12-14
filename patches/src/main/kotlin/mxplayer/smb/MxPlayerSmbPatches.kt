@@ -16,12 +16,15 @@ private const val VERSION_CODE = 2001002584
 private const val OFFICIAL_CERT_SHA256 = "0d9b4c778672e753d45aba4f10df31e1d10bf75b1245469131ef01b82f0f91b6"
 
 private const val VP_PATH = "lib/arm64-v8a/libmxvp.so"
+private const val FFMPEG_PATH = "lib/arm64-v8a/libffmpeg.mx.so"
 private const val SMB2_PATH = "lib/arm64-v8a/libsmb2.so"
 private const val SHIM_PATH = "lib/arm64-v8a/libsmbx.so"
 private const val SHIM_RESOURCE = "/native/libsmbx.so"
 
 private const val STOCK_VP_SHA256 = "5bd6a24235ca0220a2a9b770daa8d76d42c24fb339cca554e3acf7eb82221c34"
 private const val LOGGING_VP_SHA256 = "17227988c8dddda43354dc2aac2534d1c0cce2da916a30fe012bc61875588a63"
+private const val STOCK_FFMPEG_SHA256 = "c48305271b0db9af76867812d9671c91738ca25ddc786df8dec82d066b1a5a2a"
+private const val LOGGING_FFMPEG_SHA256 = "3d7cb47363667280838cdae849771960e8b7d7e013970b4412ca6846316693b3"
 private const val STOCK_SMB2_SHA256 = "3e39124be1d778cd0f72efbe562413887d52515f8fed8d35fab055836f6c70ab"
 private const val SHIM_SHA256 = "cdbf03a7a9631ae3369253412fb83ff6e2f42ab79ed2cb7a6d9aeadedf78225c"
 
@@ -110,7 +113,7 @@ private fun installShim(destination: File) {
 @Suppress("unused")
 val logSmbStreamingDiagnostics = rawResourcePatch(
     name = "Log SMB streaming diagnostics",
-    description = "Interposes MX Player's ARM64 smb2_read_async calls to log read sizes, offsets, completion latency, effective throughput, submission gaps, in-flight depth, and negotiated maximum read size without changing SMB read behavior.",
+    description = "Interposes MX Player's ARM64 SMB reads from both libffmpeg.mx.so (playback) and libmxvp.so (browser/sidecar access) to log read sizes, offsets, completion latency, effective throughput, submission gaps, in-flight depth, and negotiated maximum read size without changing SMB read behavior.",
     default = false,
 ) {
     compatibleWith(MX_PLAYER_PRO_1934)
@@ -120,6 +123,19 @@ val logSmbStreamingDiagnostics = rawResourcePatch(
     execute {
         val smb2 = get(SMB2_PATH, true)
         requireHash(smb2, STOCK_SMB2_SHA256, "libsmb2.so")
+
+        val ffmpeg = get(FFMPEG_PATH, true)
+        patchFileExact(
+            file = ffmpeg,
+            stockHash = STOCK_FFMPEG_SHA256,
+            patchedHash = LOGGING_FFMPEG_SHA256,
+            label = "libffmpeg.mx.so SMB dependency",
+            patches = listOf(
+                // FFmpeg contains MX Player's actual smb:// playback protocol.
+                // Route its direct libsmb2 dependency through the diagnostic shim.
+                BytePatch(0x8e8a, hex("6c6962736d62322e736f"), hex("6c6962736d62782e736f")),
+            ),
+        )
 
         val vp = get(VP_PATH, true)
         patchFileExact(

@@ -12,7 +12,7 @@ Currently includes patches for **MX Player Pro 1.93.4** that strip HDR10+ dynami
 - **Strip HDR10+ dynamic metadata**  
   Removes HDR10+ ST 2094-40 metadata before it reaches the hardware decoder.
 
-- **Log SMB streaming diagnostics**
+- **Log SMB streaming diagnostics** (instruments both FFmpeg playback SMB reads and MX Player SMB browser/sidecar reads)
   Adds a native `smb2_read_async()` interposer that measures MX Player's SMB read size, offset, latency, effective throughput, submission gaps, in-flight request depth, and negotiated maximum read size. This diagnostic patch is disabled by default.
 
 ## Compatibility
