@@ -1,3 +1,9 @@
+## [1.0.1-dev.10](https://github.com/VitaTaf/mxplayer/compare/v1.0.1-dev.9...v1.0.1-dev.10) (2026-12-14)
+
+### 🐛 Bug Fixes
+
+* More logging crash fix ([0f8552f](https://github.com/VitaTaf/mxplayer/commit/0f8552f37723ef2eb8701f5ee4eb83f7e6160e91))
+
 ## [1.0.1-dev.9](https://github.com/VitaTaf/mxplayer/compare/v1.0.1-dev.8...v1.0.1-dev.9) (2026-12-14)
 
 ### 🐛 Bug Fixes

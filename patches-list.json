@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.0.1-dev.9",
+  "version": "1.0.1-dev.10",
   "patches": [
     {
       "name": "Bypass MX Player re-signing protection",
@@ -72,7 +72,7 @@
     },
     {
       "name": "Log SMB streaming diagnostics",
-      "description": "Logs the size passed into MX Player's IJKIO read boundary and replaces ARM64 libsmb2.so with the transparent SMB diagnostic proxy, allowing the outer I/O request size to be correlated with the actual SMB request on the same thread.",
+      "description": "Marks each MX Player IJKIO read and replaces ARM64 libsmb2.so with the transparent SMB diagnostic proxy, allowing outer read calls to be correlated with exact downstream SMB requests on the same thread.",
       "default": false,
       "category": "MX Player Pro",
       "compatiblePackages": [
