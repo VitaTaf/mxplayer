@@ -89,9 +89,9 @@ static u64 now_ns(void) {
 static int resolve_real(void) {
     if (g_real_read_async) return 1;
 
-    if (!g_real_handle) g_real_handle = dlopen("libsmb2.so", RTLD_NOW);
+    if (!g_real_handle) g_real_handle = dlopen("libsmb3.so", RTLD_NOW);
     if (!g_real_handle) {
-        LOGE("failed to open real libsmb2.so");
+        LOGE("failed to open real libsmb3.so");
         return 0;
     }
 

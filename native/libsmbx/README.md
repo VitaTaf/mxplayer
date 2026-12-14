@@ -1,14 +1,16 @@
-# libsmbx SMB diagnostic shim
+# libsmb2 SMB diagnostic proxy
 
-`libsmbx.so` is a small ARM64 interposer used by the **Log SMB streaming diagnostics** Morphe patch.
+The bundled `libsmbx.so` build artifact is installed into MX Player as `libsmb2.so` by the **Log SMB streaming diagnostics** Morphe patch.
 
-The patch changes the direct SMB dependency in `libhello.so` (the top-level native loader), `libffmpeg.mx.so` (the actual `smb://` movie playback path), and `libmxvp.so` (SMB browser/sidecar access) from `libsmb2.so` -> `libsmbx.so`. Patching `libhello.so` is required to keep the real `libsmb2.so` from being loaded earlier as a root-level sibling and winning symbol resolution before the interposer. The shim itself has a `DT_NEEDED` dependency on the original `libsmb2.so`, so all SMB symbols that the shim does not override continue to resolve from MX Player's bundled library. Only `smb2_read_async()` is interposed.
+The patch preserves MX Player's verified original `libsmb2.so` as `libsmb3.so` and changes that copy's SONAME to `libsmb3.so`. The diagnostic proxy has SONAME `libsmb2.so`, depends on `libsmb3.so`, and exports `smb2_read_async()` for instrumentation. All other SMB symbols resolve from the original `libsmb3.so` dependency.
+
+This design deliberately avoids ELF interposition-order assumptions: MX Player's existing native libraries continue to request `libsmb2.so`, so they must load the diagnostic proxy first.
 
 ## What it logs
 
 The Android log tag is `MXSMB`.
 
-The shim records:
+The proxy records:
 
 - requested bytes for sampled `smb2_read_async()` calls;
 - callback status / completed bytes;
@@ -35,13 +37,13 @@ adb logcat -v threadtime | Select-String 'MXSMB'
 
 ## Rebuilding
 
-The shim deliberately does not redistribute MX Player's `libsmb2.so`. To reproduce the build, extract the ARM64 `libsmb2.so` from the supported MX Player Pro 1.93.4 APK and pass it to `build.ps1`:
+Extract the ARM64 `libsmb2.so` from the supported MX Player Pro 1.93.4 APK and pass it to `build.ps1`:
 
 ```powershell
 .\build.ps1 -Libsmb2Path C:\path\to\libsmb2.so
 ```
 
-The original library is used only at link time so the shim records a `DT_NEEDED` dependency on `libsmb2.so`.
+The script copies the stock library to `build\libsmb3.so`, changes its single SONAME string to `libsmb3.so`, and links the diagnostic proxy against that renamed copy. The output remains named `libsmbx.so` in the repository, but its ELF SONAME is `libsmb2.so` because Morphe installs it over the application's original `libsmb2.so` path.
 
 To log every read rather than sampling them:
 

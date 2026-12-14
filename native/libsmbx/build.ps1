@@ -13,7 +13,8 @@ $SourcePath = Join-Path $ScriptDir 'libsmbx.c'
 $MapPath = Join-Path $ScriptDir 'smbx.map'
 $BuildDir = Join-Path $ScriptDir 'build'
 $OutputPath = Join-Path $BuildDir 'libsmbx.so'
-$KnownGoodSha256 = 'cdbf03a7a9631ae3369253412fb83ff6e2f42ab79ed2cb7a6d9aeadedf78225c'
+$KnownGoodSha256 = 'ceadaba43e08e24426eda4b82e24ea54e40395c02881152ec4ff574a65f1aeb1'
+$KnownRealSha256 = '6e4c89edb7e5ea7d65ea01cd2ddac34a14dff84da2af8a206514d4b8c0745d7d'
 
 function Find-NdkPath {
     param([string]$ExplicitPath)
@@ -65,6 +66,28 @@ if (-not (Test-Path $Clang)) {
 
 New-Item -ItemType Directory -Force -Path $BuildDir | Out-Null
 
+# Keep MX Player's original SMB implementation under a distinct same-length
+# SONAME. The supported APK contains exactly one "libsmb2.so" SONAME string at
+# file offset 0x2644, so this does not alter the ELF layout.
+$RealSmb2Path = Join-Path $BuildDir 'libsmb3.so'
+$RealBytes = [System.IO.File]::ReadAllBytes($Libsmb2Path)
+$SonameOffset = 0x2644
+$ExpectedSoname = [System.Text.Encoding]::ASCII.GetBytes('libsmb2.so')
+$ReplacementSoname = [System.Text.Encoding]::ASCII.GetBytes('libsmb3.so')
+
+for ($i = 0; $i -lt $ExpectedSoname.Length; $i++) {
+    if ($RealBytes[$SonameOffset + $i] -ne $ExpectedSoname[$i]) {
+        throw "Stock libsmb2.so SONAME bytes do not match at offset 0x$($SonameOffset.ToString('x'))."
+    }
+    $RealBytes[$SonameOffset + $i] = $ReplacementSoname[$i]
+}
+[System.IO.File]::WriteAllBytes($RealSmb2Path, $RealBytes)
+
+$RealHash = (Get-FileHash -Algorithm SHA256 $RealSmb2Path).Hash.ToLowerInvariant()
+if ($RealHash -ne $KnownRealSha256) {
+    throw "Renamed libsmb3.so hash mismatch. Expected $KnownRealSha256, found $RealHash."
+}
+
 $Target = "aarch64-linux-android$ApiLevel"
 $CompilerArgs = @(
     "--target=$Target",
@@ -78,7 +101,7 @@ $CompilerArgs = @(
     '-fno-builtin',
     '-shared',
     '-nostdlib',
-    '-Wl,-soname,libsmbx.so',
+    '-Wl,-soname,libsmb2.so',
     '-Wl,--build-id=sha1',
     '-Wl,--unresolved-symbols=ignore-all',
     "-Wl,--version-script=$MapPath",
@@ -90,7 +113,7 @@ if ($LogEveryRead) {
 }
 
 $CompilerArgs += @(
-    $Libsmb2Path,
+    $RealSmb2Path,
     '-o',
     $OutputPath,
     $SourcePath
@@ -98,7 +121,8 @@ $CompilerArgs += @(
 
 Write-Host "NDK:       $NdkPath"
 Write-Host "Target:    $Target"
-Write-Host "libsmb2:   $Libsmb2Path"
+Write-Host "stock SMB:  $Libsmb2Path"
+Write-Host "real SMB:   $RealSmb2Path"
 Write-Host "Output:    $OutputPath"
 Write-Host "Every read: $($LogEveryRead.IsPresent)"
 
@@ -111,7 +135,7 @@ $Hash = (Get-FileHash -Algorithm SHA256 $OutputPath).Hash.ToLowerInvariant()
 $Size = (Get-Item $OutputPath).Length
 
 Write-Host ""
-Write-Host "Built libsmbx.so"
+Write-Host "Built diagnostic SMB proxy (repository artifact: libsmbx.so; SONAME: libsmb2.so)"
 Write-Host "Size:   $Size bytes"
 Write-Host "SHA256: $Hash"
 Write-Host ""
