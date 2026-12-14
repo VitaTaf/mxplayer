@@ -1,3 +1,9 @@
+## [1.0.1-dev.2](https://github.com/VitaTaf/mxplayer/compare/v1.0.1-dev.1...v1.0.1-dev.2) (2026-12-14)
+
+### 🐛 Bug Fixes
+
+* Add logging for smb connections ([e5b10f8](https://github.com/VitaTaf/mxplayer/commit/e5b10f8f978bc2700e6baa28ba8387f949b8d945))
+
 ## [1.0.1-dev.1](https://github.com/VitaTaf/mxplayer/compare/v1.0.0...v1.0.1-dev.1) (2026-11-27)
 
 ### 🐛 Bug Fixes
