@@ -16,13 +16,15 @@ private const val VERSION_CODE = 2001002584
 private const val OFFICIAL_CERT_SHA256 = "0d9b4c778672e753d45aba4f10df31e1d10bf75b1245469131ef01b82f0f91b6"
 
 private const val VP_PATH = "lib/arm64-v8a/libmxvp.so"
+private const val FFMPEG_PATH = "lib/arm64-v8a/libffmpeg.mx.so"
 private const val SMB2_PATH = "lib/arm64-v8a/libsmb2.so"
 private const val REAL_SMB2_PATH = "lib/arm64-v8a/libsmb3.so"
 private const val PROXY_RESOURCE = "/native/libsmbx.so"
 
 private const val STOCK_VP_SHA256 = "5bd6a24235ca0220a2a9b770daa8d76d42c24fb339cca554e3acf7eb82221c34"
 private const val SMB_1M_VP_SHA256 = "13db454b227703f8d989714f100d6350b5dca76a54b49738a50a79ba974dbdbc"
-private const val IJKIO_LOG_VP_SHA256 = "e9a9f5d27789a064ffec0730ec37f42834a115a801731ede831f4823990d82cd"
+private const val STOCK_FFMPEG_SHA256 = "c48305271b0db9af76867812d9671c91738ca25ddc786df8dec82d066b1a5a2a"
+private const val FFURL_LOG_FFMPEG_SHA256 = "2bf71f4e600e301141e2da7c5aaa554d929952f2a2e44c89d250c03129dc6299"
 private const val STOCK_SMB2_SHA256 = "3e39124be1d778cd0f72efbe562413887d52515f8fed8d35fab055836f6c70ab"
 private const val REAL_SMB2_SHA256 = "6e4c89edb7e5ea7d65ea01cd2ddac34a14dff84da2af8a206514d4b8c0745d7d"
 private const val PROXY_SHA256 = "ceadaba43e08e24426eda4b82e24ea54e40395c02881152ec4ff574a65f1aeb1"
@@ -138,9 +140,6 @@ val increaseSmbReadBuffer = rawResourcePatch(
 
     execute {
         val vp = get(VP_PATH, true)
-        check(sha256(vp) != IJKIO_LOG_VP_SHA256) {
-            "Increase SMB read buffer to 1 MiB cannot be enabled together with Log SMB streaming diagnostics. Disable the 1 MiB experiment for the diagnostic capture."
-        }
         patchFileExact(
             file = vp,
             stockHash = STOCK_VP_SHA256,
@@ -184,7 +183,7 @@ val increaseSmbReadBuffer = rawResourcePatch(
 @Suppress("unused")
 val logSmbStreamingDiagnostics = rawResourcePatch(
     name = "Log SMB streaming diagnostics",
-    description = "Marks each MX Player IJKIO read and replaces ARM64 libsmb2.so with the transparent SMB diagnostic proxy, allowing outer read calls to be correlated with exact downstream SMB requests on the same thread.",
+    description = "Logs every FFmpeg ffurl_read() request size and caller, then replaces ARM64 libsmb2.so with the transparent MXSMB proxy so the generic URL-read boundary can be correlated with exact downstream SMB requests.",
     default = false,
 ) {
     compatibleWith(MX_PLAYER_PRO_1934)
@@ -192,37 +191,37 @@ val logSmbStreamingDiagnostics = rawResourcePatch(
     dependsOn(bypassMxPlayerResigningProtection)
 
     execute {
-        val vp = get(VP_PATH, true)
-        check(sha256(vp) != SMB_1M_VP_SHA256) {
-            "Log SMB streaming diagnostics cannot be enabled together with Increase SMB read buffer to 1 MiB. Disable the 1 MiB experiment for this diagnostic capture."
-        }
+        val ffmpeg = get(FFMPEG_PATH, true)
         patchFileExact(
-            file = vp,
-            stockHash = STOCK_VP_SHA256,
-            patchedHash = IJKIO_LOG_VP_SHA256,
-            label = "libmxvp.so IJKIO read diagnostics",
+            file = ffmpeg,
+            stockHash = STOCK_FFMPEG_SHA256,
+            patchedHash = FFURL_LOG_FFMPEG_SHA256,
+            label = "libffmpeg.mx.so URL read diagnostics",
             patches = listOf(
-                // IJKIO URLProtocol read callback at VA/file offset 0xea298 has
-                // signature (URLContext *h, unsigned char *buf, int size). By
-                // 0xea2d8 the original buffer is saved in x19 and size in w20,
-                // so logging here does not disturb the incoming arguments.
+                // ffurl_read() has already saved its incoming URLContext, buffer,
+                // and requested size into x20, x21, and w19 by 0x3ea804.
+                // Replace only the following `mov x25, xzr` with a branch into
+                // verified zero-filled executable alignment padding at 0x637e04.
                 BytePatch(
-                    0xea2d8,
-                    hex("f44f42a9"),
-                    hex("ec220214"),
+                    0x3ea804,
+                    hex("f9031faa"),
+                    hex("80350914"),
                 ),
-                // Avoid FFmpeg's variadic av_log()/va_list path entirely. The
-                // trampoline calls Android's non-variadic __android_log_write()
-                // and emits one fixed MXIO marker for every outer IJKIO read.
-                // The marker string is stored inside this same verified NOP cave;
-                // no .rodata or relocation-backed data is modified. Comparing the
-                // number/order of MXIO markers with exact MXSMB req=... lines on
-                // the same PID/TID reveals whether a larger outer read is being
-                // fragmented into multiple downstream SMB operations.
+                // Diagnostic trampoline in .text padding (0x637e04..0x637e3f):
+                //
+                //   av_log(NULL, AV_LOG_INFO, "MXURL %d %p\n", size, caller_lr)
+                //
+                // The caller return address identifies how ffurl_read() was
+                // reached. In particular, AVIO fill_buffer() calls ffurl_read()
+                // through its read_packet callback at 0x3ebb44, so its LR has
+                // page offset 0xb48 even with ASLR. After logging, restore every
+                // value needed by the original ffurl_read() body and resume at
+                // 0x3ea808. No ELF sections, relocations, or live .rodata are
+                // changed.
                 BytePatch(
-                    0x172e88,
-                    hex("1f2003d51f2003d51f2003d51f2003d51f2003d51f2003d51f2003d51f2003d51f2003d51f2003d51f2003d51f2003d51f2003d51f2003d5"),
-                    hex("f50300aa8000805201010010e20301aafa420094e00315aae10313aae203142af44f42a90cddfd174d58494f000000001f2003d51f2003d5"),
+                    0x637e04,
+                    ByteArray(57),
+                    hex("e0031faa0104805222010010e303132ae4031eaa6e4a1194880640f9f9031faae10315aae203132a77caf6174d5855524c2025642025700a00"),
                 ),
             ),
         )
@@ -235,8 +234,7 @@ val logSmbStreamingDiagnostics = rawResourcePatch(
         installRealSmb2(smb2, realSmb2)
 
         // All existing DT_NEEDED entries still request libsmb2.so, so replacing that
-        // exact file with the proxy makes the hook unavoidable. The proxy depends on
-        // and forwards to libsmb3.so for the original implementation.
+        // exact file with the proxy makes the downstream SMB request logger unavoidable.
         installProxy(smb2)
     }
 }
