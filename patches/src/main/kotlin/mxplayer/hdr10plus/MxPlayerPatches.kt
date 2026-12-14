@@ -25,6 +25,7 @@ private const val PATCHED_BH_SHA256 = "a747ae22de403d23054b31824713049ae351e8ca3
 private const val STOCK_DECODER_SHA256 = "fc7bf9043037c899191803939bb2f71fb730a1d3f15c7297dc33203b16fb9b0a"
 private const val PATCHED_DECODER_SHA256 = "5eace04d29d864a7d2338bf23478c5d07f1467fba73f19063fb5545cb5c81a88"
 private const val STOCK_VP_SHA256 = "5bd6a24235ca0220a2a9b770daa8d76d42c24fb339cca554e3acf7eb82221c34"
+private const val SMB_1M_VP_SHA256 = "13db454b227703f8d989714f100d6350b5dca76a54b49738a50a79ba974dbdbc"
 private const val HOOK_SHA256 = "357c95a8f7d7d21675f65fbbec86c0648c278c6b1fcf577cb611aa5e2fcad120"
 
 private val MX_PLAYER_PRO_1934 = Compatibility(
@@ -61,6 +62,13 @@ private fun requireHash(file: File, expected: String, label: String) {
     val actual = sha256(file)
     check(actual == expected) {
         "$label hash mismatch. Expected $expected, found $actual. This patch only supports the verified MX Player Pro 1.93.4 build."
+    }
+}
+
+private fun requireHashOneOf(file: File, expected: Set<String>, label: String) {
+    val actual = sha256(file)
+    check(actual in expected) {
+        "$label hash mismatch. Expected one of ${expected.joinToString()}, found $actual. This patch only supports the verified MX Player Pro 1.93.4 build."
     }
 }
 
@@ -149,7 +157,7 @@ val stripHdr10PlusDynamicMetadata = rawResourcePatch(
 
     execute {
         val vp = get(VP_PATH, true)
-        requireHash(vp, STOCK_VP_SHA256, "libmxvp.so")
+        requireHashOneOf(vp, setOf(STOCK_VP_SHA256, SMB_1M_VP_SHA256), "libmxvp.so")
 
         val decoder = get(DECODER_PATH, true)
         patchFileExact(

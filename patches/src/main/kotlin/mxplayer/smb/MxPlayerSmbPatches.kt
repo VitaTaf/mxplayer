@@ -15,13 +15,13 @@ private const val VERSION_NAME = "1.93.4"
 private const val VERSION_CODE = 2001002584
 private const val OFFICIAL_CERT_SHA256 = "0d9b4c778672e753d45aba4f10df31e1d10bf75b1245469131ef01b82f0f91b6"
 
-private const val FFMPEG_PATH = "lib/arm64-v8a/libffmpeg.mx.so"
+private const val VP_PATH = "lib/arm64-v8a/libmxvp.so"
 private const val SMB2_PATH = "lib/arm64-v8a/libsmb2.so"
 private const val REAL_SMB2_PATH = "lib/arm64-v8a/libsmb3.so"
 private const val PROXY_RESOURCE = "/native/libsmbx.so"
 
-private const val STOCK_FFMPEG_SHA256 = "c48305271b0db9af76867812d9671c91738ca25ddc786df8dec82d066b1a5a2a"
-private const val SMB_1M_FFMPEG_SHA256 = "aa2679cb508352c09b4d3a870c342b59e09ad35cb74458cf77777c17521e46d3"
+private const val STOCK_VP_SHA256 = "5bd6a24235ca0220a2a9b770daa8d76d42c24fb339cca554e3acf7eb82221c34"
+private const val SMB_1M_VP_SHA256 = "13db454b227703f8d989714f100d6350b5dca76a54b49738a50a79ba974dbdbc"
 private const val STOCK_SMB2_SHA256 = "3e39124be1d778cd0f72efbe562413887d52515f8fed8d35fab055836f6c70ab"
 private const val REAL_SMB2_SHA256 = "6e4c89edb7e5ea7d65ea01cd2ddac34a14dff84da2af8a206514d4b8c0745d7d"
 private const val PROXY_SHA256 = "ceadaba43e08e24426eda4b82e24ea54e40395c02881152ec4ff574a65f1aeb1"
@@ -128,7 +128,7 @@ private fun installProxy(destination: File) {
 @Suppress("unused")
 val increaseSmbReadBuffer = rawResourcePatch(
     name = "Increase SMB read buffer to 1 MiB",
-    description = "Raises MX Player's FFmpeg AVIO buffer for SMB URLs from the default 32 KiB to 1 MiB, reducing per-read latency overhead while leaving libsmb2's negotiated maximum-read limit intact.",
+    description = "Raises MX Player's outer IJKIO AVIO buffer from FFmpeg's default 32 KiB to 1 MiB before the shared-cache/read-through layer, allowing larger sequential SMB reads without overriding libsmb2's requested count or negotiated maximum.",
     default = false,
 ) {
     compatibleWith(MX_PLAYER_PRO_1934)
@@ -136,32 +136,41 @@ val increaseSmbReadBuffer = rawResourcePatch(
     dependsOn(bypassMxPlayerResigningProtection)
 
     execute {
-        val ffmpeg = get(FFMPEG_PATH, true)
+        val vp = get(VP_PATH, true)
         patchFileExact(
-            file = ffmpeg,
-            stockHash = STOCK_FFMPEG_SHA256,
-            patchedHash = SMB_1M_FFMPEG_SHA256,
-            label = "libffmpeg.mx.so SMB AVIO buffer",
+            file = vp,
+            stockHash = STOCK_VP_SHA256,
+            patchedHash = SMB_1M_VP_SHA256,
+            label = "libmxvp.so outer IJKIO AVIO buffer",
             patches = listOf(
-                // SMB open success path, immediately after smb2_get_max_read_size().
+                // IJKIO URLProtocol open callback (VA/file offset 0xea134).
+                // x23 holds the *outer* FFmpeg URLContext and x26 holds its
+                // IJKIO private context. The 32 KiB reads observed at libsmb2
+                // are already passed into ijkio_read(), so this is the layer
+                // whose AVIO allocation must be enlarged.
                 //
-                // Stock:
-                //   ldr x8, [sp, #0x68]
-                //   str w0, [x21, #0x20]   ; negotiated libsmb2 max read (8 MiB here)
-                //   cbz x8, free_done
-                //
-                // Patched:
-                //   str w0, [x21, #0x20]   ; preserve negotiated libsmb2 max read
-                //   mov w0, #0x100000      ; 1 MiB
-                //   str w0, [x19, #0x24]   ; URLContext buffer/max-packet field
-                //
-                // The following av_freep(&decoded_url) is made unconditional; av_freep
-                // safely accepts a pointer whose value is null. ffio_fdopen later reads
-                // URLContext+0x24 and allocates that many bytes for the AVIO buffer.
+                // Replace the original instruction at 0xea16c:
+                //   ldr x0, [x26, #8]
+                // with a branch to verified executable NOP padding at 0x172e88.
                 BytePatch(
-                    0x499844,
-                    hex("e83740f9a02200b9680000b4"),
-                    hex("a02200b90002a052602600b9"),
+                    0xea16c,
+                    hex("400740f9"),
+                    hex("47230214"),
+                ),
+                // Trampoline in existing .text padding:
+                //   ldr x0, [x26, #8]      ; displaced original instruction
+                //   mov w8, #0x100000      ; 1 MiB
+                //   str w8, [x23, #0x24]   ; outer URLContext.max_packet_size
+                //   b   0xea170            ; resume IJKIO open callback
+                //
+                // ffio_fdopen() subsequently allocates this 1 MiB destination
+                // buffer before ijkio_read() is called, so larger read sizes are
+                // memory-safe. The separate 4 KiB IJKIO background cache worker
+                // is deliberately left unchanged.
+                BytePatch(
+                    0x172e88,
+                    hex("1f2003d51f2003d51f2003d51f2003d5"),
+                    hex("400740f90802a052e82600b9b7dcfd17"),
                 ),
             ),
         )
