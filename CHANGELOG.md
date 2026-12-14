@@ -1,3 +1,9 @@
+## [1.0.1-dev.11](https://github.com/VitaTaf/mxplayer/compare/v1.0.1-dev.10...v1.0.1-dev.11) (2026-12-14)
+
+### 🐛 Bug Fixes
+
+* Add even more logging ([1e320aa](https://github.com/VitaTaf/mxplayer/commit/1e320aafdd4af7c00dd6d46f18476016780dc233))
+
 ## [1.0.1-dev.10](https://github.com/VitaTaf/mxplayer/compare/v1.0.1-dev.9...v1.0.1-dev.10) (2026-12-14)
 
 ### 🐛 Bug Fixes
